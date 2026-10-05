@@ -1,6 +1,7 @@
 import argparse
 import requests
 from bs4 import BeautifulSoup
+from urllib.parse import urljoin
 
 def parse_args():
     parser = argparse.ArgumentParser()
@@ -25,9 +26,17 @@ def read_txt(file: str) -> str:
         text = file.read()
     return text
 
-def find_genres(soup: BeautifulSoup) -> list[str]:
-    genres_links = soup.select('ul.nav.nav-list > li > ul > li > a')
-    genres = [a.get_text(strip=True) for a in genres_links]
+def parse_genres(soup: BeautifulSoup, base_url: str) -> list[(str, str)]:
+    '''
+    Возвращаемое значение - список кортежей с ссылкой на жанр и именем жанра
+    '''
+    genres_tegs = soup.select('ul.nav.nav-list li ul li a')
+    genres = []
+
+    for genre in genres_tegs:
+        title = genre.text.strip()
+        url = urljoin(base_url, genre.get('href'))
+        genres.append((title, url))
     
     return genres
 
@@ -47,18 +56,18 @@ def main() -> None:
 
         print(f"Excluded genres: {excluded_genres}")
         print()
-    except (ValueError, FileNotFoundError) as exc:
-            print(f"Error: {exc}")
 
-    url = "https://books.toscrape.com"
-    response = requests.get(url)
-    html = response.text
+        url = "https://books.toscrape.com"
+        response = requests.get(url)
+        html = response.text
+                
+        soup = BeautifulSoup(html, 'html.parser')
+        genres = parse_genres(soup, url)
         
-    soup = BeautifulSoup(html, 'html.parser')
-    genres = find_genres(soup)
-
-    print(f"All genres: {genres}")
-    print()
+        print(f"All genres: {genres}")
+        print()
+    except (ValueError, FileNotFoundError, requests.exceptions.RequestException) as exc:
+            print(f"Error: {exc}")
 
 if __name__ == '__main__':
     main()
