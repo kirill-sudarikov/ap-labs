@@ -6,7 +6,8 @@ import urllib.parse
 
 def load_excluded_genres(filename: str) -> list[str]:
     with open(file=filename, mode='r', encoding='utf-8') as file:
-        return file.readlines()
+        excluded_genres = [line.strip() for line in file if line.strip()]
+    return excluded_genres
 
 
 def get_genres_map(url: str) -> dict:
@@ -20,6 +21,15 @@ def get_genres_map(url: str) -> dict:
             result[link.get_text().strip()] = urllib.parse.urljoin(
                 url, link.get('href'))
     return result
+
+
+def filter_genres(genres_map: dict, excluded_genres: list[str]) -> dict:
+    excluded_set = set(excluded_genres)
+    return {
+        genre: url
+        for genre, url in genres_map.items()
+        if genre not in excluded_genres
+    }
 
 
 def main() -> None:
@@ -40,10 +50,16 @@ def main() -> None:
     try:
         excluded_genres = load_excluded_genres(args.filename)
         url = 'https://books.toscrape.com/'
-        genres_map = get_genres_map(url)
+        all_genres_map = get_genres_map(url)
+        included_genres_map = filter_genres(all_genres_map, excluded_genres)
+        print(included_genres_map)
         # get_books_from_genre(genre_url) — зайти в жанр, отдать список ссылок на книги.
         # download_book_cover(book_url) — зайти в книгу, найти обложку, сохранить на диск.
     except OSError as exc:
+        print(f"OS error: {exc}")
+    except requests.exceptions.RequestException as exc:
+        print(f"Network error: {exc}")
+    except Exception as exc:
         print(f"Error: {exc}")
 
 
