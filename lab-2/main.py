@@ -5,6 +5,8 @@ import urllib.parse
 import random
 from icrawler.builtin import UrlListCrawler
 import os
+import csv
+import warnings
 
 
 def load_excluded_genres(filename: str) -> list[str]:
@@ -84,6 +86,11 @@ def download_covers(genres: dict[str, str], count: int, save_folder: str) -> lis
 
     if not image_urls_to_download:
         return []
+    elif len(image_urls_to_download) < count:
+        warnings.warn(
+            f"{count} covers requested, but only {len(image_urls_to_download)} are available on the website. "
+            f"Work will continue with the available count.", UserWarning
+        )
 
     os.makedirs(save_folder, exist_ok=True)
 
@@ -97,6 +104,17 @@ def download_covers(genres: dict[str, str], count: int, save_folder: str) -> lis
 
     return [os.path.join(
         abs_save_path, f) for f in os.listdir(save_folder)]
+
+
+def make_annotation(cover_paths: list[str], annotation_path: str) -> None:
+    data = [
+        [i+1, cover_paths[i], os.path.relpath(cover_paths[i], start='./lab-2')]
+        for i in range(len(cover_paths))
+    ]
+    with open(annotation_path, mode='w', newline='', encoding='utf-8') as file:
+        writer = csv.writer(file)
+        writer.writerow(["Номер", "Абсолютный путь", "Относительный путь"])
+        writer.writerows(data)
 
 
 def main() -> None:
@@ -121,7 +139,7 @@ def main() -> None:
         included_genres_map = filter_genres(all_genres_map, excluded_genres)
         cover_paths = download_covers(
             included_genres_map, args.count, args.save_folder)
-        print(cover_paths)
+        make_annotation(cover_paths, args.annotation_path)
     except OSError as exc:
         print(f"OS error: {exc}")
     except requests.exceptions.RequestException as exc:
