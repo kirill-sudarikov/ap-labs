@@ -2,6 +2,9 @@ import argparse
 import requests
 from bs4 import BeautifulSoup
 import urllib.parse
+import random
+from icrawler.builtin import UrlListCrawler
+import os
 
 
 def load_excluded_genres(filename: str) -> list[str]:
@@ -10,7 +13,7 @@ def load_excluded_genres(filename: str) -> list[str]:
     return excluded_genres
 
 
-def get_genres_map(url: str) -> dict:
+def get_genres_map(url: str) -> dict[str, str]:
     html = requests.get(url).text
     soup = BeautifulSoup(html, 'html.parser')
     genres_block = soup.find('ul', class_='nav nav-list').find('ul')
@@ -30,6 +33,70 @@ def filter_genres(genres_map: dict, excluded_genres: list[str]) -> dict:
         for genre, url in genres_map.items()
         if genre not in excluded_genres
     }
+
+
+def get_books_from_genre(genre_url: str) -> list[str]:
+    books_links = []
+    url = genre_url
+    while True:
+        html = requests.get(url).text
+        soup = BeautifulSoup(html, 'html.parser')
+
+        for link in soup.select('.image_container a'):
+            books_links.append(urllib.parse.urljoin(
+                genre_url, link.get('href')))
+
+        next_link = soup.select_one('ul.pager li.next a')
+
+        if next_link is None:
+            break
+
+        url = urllib.parse.urljoin(genre_url, next_link.get('href'))
+
+    return books_links
+
+
+def get_image_url_from_book(book_url: str) -> str:
+    html = requests.get(book_url).text
+    soup = BeautifulSoup(html, 'html.parser')
+    img_src = soup.select_one('div.item.active img').get('src')
+    return urllib.parse.urljoin(book_url, img_src)
+
+
+def download_covers(genres: dict[str, str], count: int, save_folder: str) -> list[str]:
+    if count <= 0:
+        return []
+    genre_urls = list(genres.values())
+    random.shuffle(genre_urls)
+
+    image_urls_to_download = []
+
+    for genre_url in genre_urls:
+        if len(image_urls_to_download) >= count:
+            break
+
+        book_urls = get_books_from_genre(genre_url)
+        for book_url in book_urls:
+            if len(image_urls_to_download) >= count:
+                break
+            img_url = get_image_url_from_book(book_url)
+            image_urls_to_download.append(img_url)
+
+    if not image_urls_to_download:
+        return []
+
+    os.makedirs(save_folder, exist_ok=True)
+
+    crawler = UrlListCrawler(
+        downloader_threads=4,
+        storage={'root_dir': save_folder}
+    )
+    crawler.crawl(url_list=image_urls_to_download, file_idx_offset="auto")
+
+    abs_save_path = os.path.abspath(save_folder)
+
+    return [os.path.join(
+        abs_save_path, f) for f in os.listdir(save_folder)]
 
 
 def main() -> None:
@@ -52,9 +119,9 @@ def main() -> None:
         url = 'https://books.toscrape.com/'
         all_genres_map = get_genres_map(url)
         included_genres_map = filter_genres(all_genres_map, excluded_genres)
-        print(included_genres_map)
-        # get_books_from_genre(genre_url) — зайти в жанр, отдать список ссылок на книги.
-        # download_book_cover(book_url) — зайти в книгу, найти обложку, сохранить на диск.
+        cover_paths = download_covers(
+            included_genres_map, args.count, args.save_folder)
+        print(cover_paths)
     except OSError as exc:
         print(f"OS error: {exc}")
     except requests.exceptions.RequestException as exc:
