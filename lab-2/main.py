@@ -108,13 +108,36 @@ def download_covers(genres: dict[str, str], count: int, save_folder: str) -> lis
 
 def make_annotation(cover_paths: list[str], annotation_path: str) -> None:
     data = [
-        [i+1, cover_paths[i], os.path.relpath(cover_paths[i], start='./lab-2')]
+        [cover_paths[i], os.path.relpath(cover_paths[i], start='./lab-2')]
         for i in range(len(cover_paths))
     ]
     with open(annotation_path, mode='w', newline='', encoding='utf-8') as file:
         writer = csv.writer(file)
-        writer.writerow(["Номер", "Абсолютный путь", "Относительный путь"])
+        writer.writerow(["absolute_path", "relative_path"])
         writer.writerows(data)
+
+
+class FilePathIterator:
+    def __init__(self, annotation_path: str):
+        self.paths = []
+        self.index = 0
+        with open(annotation_path, mode='r', newline='', encoding='utf-8') as file:
+            reader = csv.DictReader(file)
+            for row in reader:
+                self.paths.append(
+                    f"{row['absolute_path']}, {row['relative_path']}")
+        self.limit = len(self.paths)
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.index < self.limit:
+            res = self.paths[self.index]
+            self.index += 1
+            return res
+        else:
+            raise StopIteration
 
 
 def main() -> None:
@@ -140,6 +163,16 @@ def main() -> None:
         cover_paths = download_covers(
             included_genres_map, args.count, args.save_folder)
         make_annotation(cover_paths, args.annotation_path)
+        iterator = FilePathIterator(args.annotation_path)
+        if iterator.limit != 0:
+            print(
+                f"{iterator.limit} book covers have been successfully downloaded to {args.save_folder}")
+            print(f"The annotation file is located in {args.annotation_path}")
+            print("Contents of the annotation file:")
+            print("absolute_path,relative_path")
+            for path in iterator:
+                print(path)
+
     except OSError as exc:
         print(f"OS error: {exc}")
     except requests.exceptions.RequestException as exc:
