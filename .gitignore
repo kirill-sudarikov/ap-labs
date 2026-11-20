@@ -2,5 +2,5 @@
 lab-2/covers/
 lab-2/excluded_genres.txt
 lab-2/annotation.csv
-lab-2/src/__pycache__
+__pycache__/
 lab-3/output
