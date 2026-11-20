@@ -2,6 +2,21 @@ import numpy as np
 
 
 def rotate_image(img: np.ndarray, angle: float) -> np.ndarray:
+    """
+    Поворачивает массив пикселей на заданный угол.
+    В алгоритме используется билинейная интерполяция.
+
+    Размер выходного изображения подбирается так, чтобы полностью
+    вместить повернутый оригинал. Пиксели вне исходных границ
+    становятся черными.
+
+    ### Аргументы:
+    - `img`: трехмерный массив пикселей (`ndarray`) в формате (`height`, `width`, `channels`)
+    - `angle`: угол поворота в градусах
+
+    ### Возвращает:
+    - `np.ndarray`: преобразованный трехмерный массив пикселей в аналогичном формате
+    """
     theta = np.radians(angle)
     cos_t = np.cos(theta)
     sin_t = np.sin(theta)
@@ -56,6 +71,17 @@ def rotate_image(img: np.ndarray, angle: float) -> np.ndarray:
 
 
 def binarize_image(img: np.ndarray, threshold: int) -> np.ndarray:
+    """
+    Преобразует изображение в бинарный формат по стандартной формуле
+    `0.299 * R + 0.587 * G + 0.114 * B` с заданным порогом яркости.
+
+    ### Аргументы:
+    - `img`: трехмерный массив пикселей (`ndarray`) в формате (`height`, `width`, `channels`)
+    - `threshold`: порог яркости (целое число от 0 до 255)
+
+    ### Возвращает:
+    - `np.ndarray`: преобразованный трехмерный массив пикселей в аналогичном формате
+    """
     r = img[:, :, 0]
     g = img[:, :, 1]
     b = img[:, :, 2]
@@ -70,6 +96,20 @@ def binarize_image(img: np.ndarray, threshold: int) -> np.ndarray:
 
 
 def flip_image(img: np.ndarray, mode: str) -> np.ndarray:
+    """
+    Отражает изображение по заданному направлению.
+
+    ### Аргументы:
+    - `img`: трехмерный массив пикселей (`ndarray`) в формате (`height`, `width`, `channels`)
+    - `mode`: строка, в которой указано направление отражения. Возможные направления поворота:
+    `horizontal`, `vertical`, `both`.
+
+    ### Возвращает:
+    - `np.ndarray`: преобразованный трехмерный массив пикселей в аналогичном формате
+
+    ### Исключения:
+    - `ValueError`: если `mode` не является одним из поддерживаемых значений
+    """
     if mode == 'horizontal':
         return img[:, ::-1, :]
     elif mode == 'vertical':
